@@ -1,0 +1,270 @@
+.jobmatch-page {
+  min-height: 100vh;
+  padding: 32px clamp(18px, 4vw, 56px) 56px;
+  color: #1c2638;
+  background: #f6f9fd;
+}
+
+.jobmatch-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1240px;
+  margin: 0 auto 28px;
+}
+
+.jobmatch-header h1 {
+  margin: 14px 0 8px;
+  color: #0e1a32;
+  font-size: clamp(24px, 3vw, 32px);
+}
+
+.jobmatch-header p,
+.jobmatch-section-heading p {
+  margin: 0;
+  color: #6b788f;
+  line-height: 1.5;
+}
+
+.jobmatch-back-link {
+  color: #6357e8;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.jobmatch-panel {
+  max-width: 1240px;
+  margin: 0 auto 22px;
+  padding: 24px;
+  border: 1px solid #e3e8f0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(14, 26, 50, 0.04);
+}
+
+.jobmatch-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.jobmatch-section-heading h2 {
+  margin: 0 0 6px;
+  color: #0e1a32;
+  font-size: 18px;
+}
+
+.jobmatch-section-heading p {
+  font-size: 13px;
+}
+
+.jobmatch-upload-form,
+.jobmatch-profile-form {
+  display: grid;
+  gap: 16px;
+}
+
+.jobmatch-profile-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid #e3e8f0;
+}
+
+.jobmatch-upload-form label,
+.jobmatch-profile-form label,
+.jobmatch-status-control {
+  display: grid;
+  gap: 8px;
+  color: #34425b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.jobmatch-upload-form input[type="file"],
+.jobmatch-upload-form textarea,
+.jobmatch-profile-form input,
+.jobmatch-profile-form select,
+.jobmatch-status-control select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #dce3ee;
+  border-radius: 9px;
+  background: #fff;
+  color: #1c2638;
+}
+
+.jobmatch-upload-form textarea {
+  resize: vertical;
+}
+
+.jobmatch-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #7a879b;
+  font-size: 12px;
+}
+
+.jobmatch-divider::before,
+.jobmatch-divider::after {
+  height: 1px;
+  flex: 1;
+  background: #e3e8f0;
+  content: "";
+}
+
+.jobmatch-button {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9px;
+  background: #6357e8;
+  color: #fff;
+  font-weight: 600;
+}
+
+.jobmatch-button-secondary {
+  justify-self: start;
+  background: #0e1a32;
+}
+
+.jobmatch-button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.jobmatch-field-wide {
+  grid-column: 1 / -1;
+}
+
+.jobmatch-profile-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.jobmatch-alert {
+  max-width: 1240px;
+  margin: 0 auto 16px;
+  padding: 12px 16px;
+  border: 1px solid #f0c5c5;
+  border-radius: 9px;
+  background: #fff5f5;
+  color: #9f3030;
+  font-size: 13px;
+}
+
+.jobmatch-state {
+  padding: 18px 0;
+  color: #6b788f;
+  font-size: 14px;
+}
+
+.jobmatch-opportunity-list {
+  display: grid;
+  gap: 12px;
+}
+
+.jobmatch-opportunity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px;
+  border: 1px solid #e6eaf2;
+  border-radius: 12px;
+}
+
+.jobmatch-opportunity-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.jobmatch-score {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  place-items: center;
+  border-radius: 14px;
+  background: #e9f8f1;
+  color: #19845b;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.jobmatch-opportunity-copy h3 {
+  margin: 0 0 5px;
+  color: #0e1a32;
+  font-size: 16px;
+}
+
+.jobmatch-opportunity-copy p {
+  margin: 0 0 8px;
+  color: #6357e8;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.jobmatch-opportunity-copy span {
+  color: #6b788f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.jobmatch-opportunity-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  flex: 0 0 auto;
+}
+
+.jobmatch-status-control {
+  min-width: 150px;
+  font-size: 11px;
+}
+
+.jobmatch-opportunity-actions a {
+  padding-bottom: 12px;
+  color: #3b72cc;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .jobmatch-header,
+  .jobmatch-opportunity {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .jobmatch-header .jobmatch-button {
+    align-self: flex-start;
+  }
+
+  .jobmatch-profile-form {
+    grid-template-columns: 1fr;
+  }
+
+  .jobmatch-field-wide {
+    grid-column: auto;
+  }
+
+  .jobmatch-opportunity-actions {
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .jobmatch-opportunity-actions a {
+    padding-bottom: 0;
+  }
+}

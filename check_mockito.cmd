@@ -1,0 +1,2 @@
+@echo off
+c:\Users\gomes\Desktop\JobMatchAI\jobmatch-api\mvnw.cmd -f c:\Users\gomes\Desktop\JobMatchAI\jobmatch-api\pom.xml dependency:tree -Dincludes=org.mockito:mockito-core 2>&1 | findstr "mockito-core"
