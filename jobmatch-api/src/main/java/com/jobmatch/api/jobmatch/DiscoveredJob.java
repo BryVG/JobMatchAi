@@ -47,6 +47,40 @@ public class DiscoveredJob {
     @Column(name = "original_url", nullable = false, length = 2048)
     private String originalUrl;
 
+    @Size(max = 120)
+    @Column(length = 120)
+    private String location;
+
+    @Size(max = 30)
+    @Column(name = "work_mode", length = 30)
+    private String workMode;
+
+    @Size(max = 50)
+    @Column(name = "experience_level", length = 50)
+    private String experienceLevel;
+
+    @Size(max = 120)
+    @Column(length = 120)
+    private String source;
+
+    @Column(name = "publication_date", length = 100)
+    private String publicationDate;
+
+    @Size(max = 30)
+    @Column(name = "verification_status", length = 30)
+    private String verificationStatus;
+
+    @Size(max = 100)
+    @Column(name = "external_id", length = 100)
+    private String externalId;
+
+    @Size(max = 600)
+    @Column(name = "description_snippet", length = 600)
+    private String descriptionSnippet;
+
+    @Column(name = "opportunity_content_hash", length = 64)
+    private String opportunityContentHash;
+
     @Min(0)
     @Max(100)
     @Column(name = "compatibility_score", nullable = false)

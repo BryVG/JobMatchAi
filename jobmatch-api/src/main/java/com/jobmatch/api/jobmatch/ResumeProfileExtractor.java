@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-final class ResumeProfileExtractor {
+public final class ResumeProfileExtractor {
 
     private static final List<RoleKeyword> ROLE_KEYWORDS = List.of(
             new RoleKeyword("Desenvolvedor Full Stack", List.of("desenvolvedor full stack", "full stack developer")),
@@ -130,7 +130,7 @@ final class ResumeProfileExtractor {
         return false;
     }
 
-    record ProfileFields(
+    public record ProfileFields(
             String targetRole,
             String seniority,
             List<String> skills,

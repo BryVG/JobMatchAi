@@ -37,7 +37,7 @@ class GeminiCompatibilityClientTest {
                 "gemini-3.5-flash-lite"
         );
         ResumeProfile profile = profile();
-        JobDiscoveryProvider.Candidate candidate = new JobDiscoveryProvider.Candidate(
+        OpportunityCandidate candidate = new OpportunityCandidate(
                 "board:1",
                 "Engenheiro de Software",
                 "Empresa Exemplo",
@@ -73,7 +73,7 @@ class GeminiCompatibilityClientTest {
 
         assertThrows(IllegalStateException.class, () -> client.evaluate(
                 profile(),
-                List.of(new JobDiscoveryProvider.Candidate(
+                List.of(new OpportunityCandidate(
                         "board:1", "Cargo", "Empresa", "", "https://example.com/job", "Snippet"
                 ))
         ));

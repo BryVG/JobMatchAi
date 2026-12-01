@@ -15,6 +15,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.jobmatch.api.jobmatch.ResumeProfileService;
+import com.jobmatch.api.jobmatch.ResumeProfileResponse;
 
 @RestController
 @RequestMapping("/api/resumes")
@@ -25,9 +28,17 @@ import java.util.UUID;
 public class ResumeController {
 
     private final ResumeService resumeService;
+    private final ResumeProfileService profileService;
+
+    @Autowired
+    public ResumeController(ResumeService resumeService, ResumeProfileService profileService) {
+        this.resumeService = resumeService;
+        this.profileService = profileService;
+    }
 
     public ResumeController(ResumeService resumeService) {
         this.resumeService = resumeService;
+        this.profileService = null;
     }
 
     @Operation(
@@ -91,5 +102,17 @@ public class ResumeController {
         resumeService.deleteResume(id);
 
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResumeProfileResponse replaceResume(
+            @PathVariable UUID id,
+            @RequestParam UUID userId,
+            @RequestParam("file") MultipartFile file
+    ) {
+        if (profileService == null) {
+            throw new IllegalStateException("Serviço de versionamento de currículos não está configurado.");
+        }
+        return profileService.replaceResume(id, userId, file);
     }
 }

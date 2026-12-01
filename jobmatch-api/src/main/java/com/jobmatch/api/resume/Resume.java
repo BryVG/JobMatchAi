@@ -36,6 +36,10 @@ public class Resume {
     @Column(name = "extracted_text", columnDefinition = "TEXT")
     private String extractedText;
 
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "current_profile_id", unique = true)
+    private com.jobmatch.api.jobmatch.ResumeProfile currentProfile;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

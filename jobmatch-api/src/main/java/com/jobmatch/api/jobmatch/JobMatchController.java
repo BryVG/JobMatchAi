@@ -2,6 +2,8 @@ package com.jobmatch.api.jobmatch;
 
 import com.jobmatch.api.common.exception.ErrorResponse;
 import com.jobmatch.api.common.exception.ResourceNotFoundException;
+import com.jobmatch.api.resume.ResumeRepository;
+import com.jobmatch.api.resume.Resume;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -20,6 +22,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
+import com.jobmatch.api.resume.ResumeService;
+import com.jobmatch.api.resume.ResumeRepository;
 
 @RestController
 @RequestMapping("/api/jobmatch")
@@ -27,6 +31,8 @@ public class JobMatchController {
 
     private final ResumeProfileService profileService;
     private final JobDiscoveryService discoveryService;
+    private ResumeService resumeService;
+    private ResumeRepository resumeRepository;
 
     public JobMatchController(ResumeProfileService profileService, JobDiscoveryService discoveryService) {
         this.profileService = profileService;
@@ -42,18 +48,40 @@ public class JobMatchController {
     }
 
     @GetMapping("/profile")
-    public ResumeProfileResponse getProfile() {
+    public ResumeProfileResponse getProfile(
+            @RequestParam(value = "resumeId", required = false) UUID resumeId,
+            @RequestParam(value = "userId", required = false) UUID userId
+    ) {
+        if (resumeId != null || userId != null) {
+            if (resumeId == null || userId == null) {
+                throw new IllegalArgumentException("resumeId e userId são obrigatórios juntos.");
+            }
+            return profileService.getProfile(resumeId, userId);
+        }
         return profileService.getProfile();
     }
 
     @PutMapping("/profile")
-    public ResumeProfileResponse updateProfile(@Valid @RequestBody ResumeProfileUpdateRequest request) {
+    public ResumeProfileResponse updateProfile(
+            @Valid @RequestBody ResumeProfileUpdateRequest request,
+            @RequestParam(value = "resumeId", required = false) UUID resumeId,
+            @RequestParam(value = "userId", required = false) UUID userId
+    ) {
+        if (resumeId != null || userId != null) {
+            if (resumeId == null || userId == null) {
+                throw new IllegalArgumentException("resumeId e userId são obrigatórios juntos.");
+            }
+            return profileService.updateProfile(resumeId, userId, request);
+        }
         return profileService.updateProfile(request);
     }
 
     @PostMapping("/discover")
-    public List<DiscoveredJobResponse> discoverJobs() {
-        return discoveryService.discover();
+    public List<DiscoveredJobResponse> discoverJobs(@Valid @RequestBody(required = false) JobDiscoveryRequest request) {
+        if (request == null) {
+            return discoveryService.discover();
+        }
+        return discoveryService.discover(request);
     }
 
     @GetMapping("/jobs")

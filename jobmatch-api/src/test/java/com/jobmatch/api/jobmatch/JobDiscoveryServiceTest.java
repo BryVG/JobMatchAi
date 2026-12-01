@@ -10,6 +10,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -42,8 +43,8 @@ class JobDiscoveryServiceTest {
     void persistsOnlyOpportunityMetadataAndReturnsScoreOrder() {
         ResumeProfile profile = profile();
         when(profileRepository.findFirstByOrderByUpdatedAtDesc()).thenReturn(Optional.of(profile));
-        JobDiscoveryProvider.Candidate lower = candidate("board:1", "https://example.com/1");
-        JobDiscoveryProvider.Candidate higher = candidate("board:2", "https://example.com/2");
+        OpportunityCandidate lower = candidate("board:1", "https://example.com/1");
+        OpportunityCandidate higher = candidate("board:2", "https://example.com/2");
         when(provider.findCandidates(profile)).thenReturn(List.of(lower, higher));
         when(compatibilityClient.evaluate(profile, List.of(lower, higher))).thenReturn(List.of(
                 new GeminiCompatibilityClient.Evaluation("board:1", 72, "Compatibilidade parcial."),
@@ -66,11 +67,11 @@ class JobDiscoveryServiceTest {
         ResumeProfile profile = profile();
         when(profileRepository.findFirstByOrderByUpdatedAtDesc()).thenReturn(Optional.of(profile));
         when(provider.findCandidates(profile)).thenReturn(List.of(
-                new JobDiscoveryProvider.Candidate("board:1", "Cargo", "Empresa", "", "http://example.com/job", "Snippet")
+                new OpportunityCandidate("board:1", "Cargo", "Empresa", "", "http://example.com/job", "Snippet")
         ));
 
         assertTrue(service.discover().isEmpty());
-        verify(compatibilityClient, never()).evaluate(any(), any());
+        verify(compatibilityClient, never()).evaluate(any(ResumeProfile.class), anyList());
         verify(discoveredJobRepository, never()).save(any(DiscoveredJob.class));
     }
 
@@ -81,7 +82,7 @@ class JobDiscoveryServiceTest {
         return profile;
     }
 
-    private JobDiscoveryProvider.Candidate candidate(String id, String url) {
-        return new JobDiscoveryProvider.Candidate(id, "Backend Engineer", "Empresa", "Remoto", url, "Java e Spring.");
+    private OpportunityCandidate candidate(String id, String url) {
+        return new OpportunityCandidate(id, "Backend Engineer", "Empresa", "Remoto", url, "Java e Spring.");
     }
 }

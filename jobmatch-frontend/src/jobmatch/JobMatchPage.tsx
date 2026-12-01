@@ -12,6 +12,10 @@ import {
 import OpportunityCard from './OpportunityCard';
 import ProfileEditor from './ProfileEditor';
 import './jobmatch.css';
+import { listResumesByUser } from '../services/resumeService';
+import type { ResumeResponseDTO } from '../types/resume.types';
+
+const configuredUserId = import.meta.env.VITE_DEV_USER_ID?.trim() || '';
 
 export default function JobMatchPage() {
   const [profile, setProfile] = useState<ResumeProfile | null>(null);
@@ -23,12 +27,19 @@ export default function JobMatchPage() {
   const [busy, setBusy] = useState(false);
   const [discovering, setDiscovering] = useState(false);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+  const [resumes, setResumes] = useState<ResumeResponseDTO[]>([]);
+  const [resumeId, setResumeId] = useState('');
+  const [targetRole, setTargetRole] = useState('');
+  const [location, setLocation] = useState('');
+  const [radiusKm, setRadiusKm] = useState(50);
+  const [experienceLevel, setExperienceLevel] = useState('Júnior');
+  const [limit, setLimit] = useState(10);
 
   const loadData = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setPageError('');
     const [profileResult, jobsResult] = await Promise.allSettled([
-      getResumeProfile({ signal }),
+      getResumeProfile(undefined, undefined, { signal }),
       listDiscoveredJobs({ signal }),
     ]);
 
@@ -53,8 +64,33 @@ export default function JobMatchPage() {
   useEffect(() => {
     const controller = new AbortController();
     void loadData(controller.signal);
+    if (configuredUserId) {
+      void listResumesByUser(configuredUserId, { signal: controller.signal })
+        .then((items) => {
+          setResumes(items);
+          if (items.length > 0) {
+            setResumeId((current) => current || items[0].id);
+          }
+        })
+        .catch((error: unknown) => setJobError(getJobMatchError(error)));
+    }
     return () => controller.abort();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!resumeId || !configuredUserId) {
+      return;
+    }
+    const controller = new AbortController();
+    void getResumeProfile(resumeId, configuredUserId, { signal: controller.signal })
+      .then((currentProfile) => setProfile(currentProfile))
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setProfileError(getJobMatchError(error));
+        }
+      });
+    return () => controller.abort();
+  }, [resumeId]);
 
   async function handleUpload(file: File | null, text: string): Promise<boolean> {
     setBusy(true);
@@ -74,7 +110,7 @@ export default function JobMatchPage() {
     setBusy(true);
     setProfileError('');
     try {
-      setProfile(await updateResumeProfile(updatedProfile));
+      setProfile(await updateResumeProfile(updatedProfile, resumeId || undefined, configuredUserId || undefined));
     } catch (error: unknown) {
       setProfileError(getJobMatchError(error));
     } finally {
@@ -83,10 +119,22 @@ export default function JobMatchPage() {
   }
 
   async function handleDiscover() {
+    if (!configuredUserId || !resumeId) {
+      setJobError('Selecione um usuário configurado e um currículo antes da pesquisa.');
+      return;
+    }
     setDiscovering(true);
     setJobError('');
     try {
-      const discoveredJobs = await discoverJobs();
+      const discoveredJobs = await discoverJobs({
+        userId: configuredUserId,
+        resumeId,
+        targetRole,
+        location,
+        radiusKm,
+        experienceLevel,
+        limit,
+      });
       setJobs(discoveredJobs);
       if (discoveredJobs.length === 0) {
         setJobError('Nenhuma vaga compatível foi encontrada nas fontes configuradas.');
@@ -131,6 +179,52 @@ export default function JobMatchPage() {
 
       {pageError && <p className="jobmatch-alert" role="alert">{pageError}</p>}
       {profileError && <p className="jobmatch-alert" role="alert">{profileError}</p>}
+
+      <section className="jobmatch-panel">
+        <div className="jobmatch-section-heading">
+          <div>
+            <h2>Critérios da pesquisa</h2>
+            <p>Selecione o currículo usado nesta execução.</p>
+          </div>
+        </div>
+        <div className="jobmatch-profile-form">
+          <label>
+            Currículo
+            <select value={resumeId} onChange={(event) => setResumeId(event.target.value)} disabled={!resumes.length}>
+              {resumes.length === 0 && <option value="">Nenhum currículo cadastrado</option>}
+              {resumes.map((resume) => (
+                <option key={resume.id} value={resume.id}>{resume.fileName}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Cargo
+            <input value={targetRole} maxLength={120} onChange={(event) => setTargetRole(event.target.value)} />
+          </label>
+          <label>
+            Localização
+            <input value={location} maxLength={120} onChange={(event) => setLocation(event.target.value)} />
+          </label>
+          <label>
+            Raio (km)
+            <input type="number" min={1} max={500} value={radiusKm} onChange={(event) => setRadiusKm(Number(event.target.value))} />
+          </label>
+          <label>
+            Nível
+            <select value={experienceLevel} onChange={(event) => setExperienceLevel(event.target.value)}>
+              <option>Estágio</option>
+              <option>Júnior</option>
+              <option>Pleno</option>
+              <option>Sênior</option>
+              <option>Lead/Principal</option>
+            </select>
+          </label>
+          <label>
+            Limite
+            <input type="number" min={1} max={25} value={limit} onChange={(event) => setLimit(Number(event.target.value))} />
+          </label>
+        </div>
+      </section>
 
       <ProfileEditor
         profile={profile}

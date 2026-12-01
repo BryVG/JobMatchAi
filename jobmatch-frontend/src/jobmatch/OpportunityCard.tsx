@@ -27,11 +27,19 @@ export default function OpportunityCard({ job, busy, onStatusChange }: Opportuni
   return (
     <article className="jobmatch-opportunity">
       <div className="jobmatch-opportunity-main">
-        <div className="jobmatch-score">{job.compatibilityScore}%</div>
+        <div className="jobmatch-score">
+          {job.compatibilityScore == null ? 'Pendente' : `${job.compatibilityScore}%`}
+        </div>
         <div className="jobmatch-opportunity-copy">
           <h3>{job.title}</h3>
           <p>{job.company}</p>
-          <span>{job.justification}</span>
+          {job.location && <span>{job.location}</span>}
+          {job.workMode && <span>Modalidade: {job.workMode}</span>}
+          {job.source && <span>Fonte: {job.source}</span>}
+          {job.publicationDate && <span>Publicação: {job.publicationDate}</span>}
+          {job.verificationStatus && <span>Status da vaga: {job.verificationStatus}</span>}
+          {job.profileVersion && <span>Currículo utilizado: {job.profileVersion}</span>}
+          <span>{job.justification ?? 'Avaliação ainda não disponível.'}</span>
         </div>
       </div>
       <div className="jobmatch-opportunity-actions">

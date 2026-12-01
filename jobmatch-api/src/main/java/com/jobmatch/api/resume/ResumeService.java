@@ -17,6 +17,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import com.jobmatch.api.jobmatch.ResumeProfileService;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class ResumeService {
@@ -29,15 +31,33 @@ public class ResumeService {
 
     private final ResumeRepository resumeRepository;
     private final UserRepository userRepository;
+    private ResumeProfileService profileService;
 
     private static final Pattern SANITIZE_PATTERN = Pattern.compile("[^a-zA-Z0-9._-]");
 
     public ResumeService(ResumeRepository resumeRepository, UserRepository userRepository, @Value("${resume.upload.dir:uploads/resumes}") String uploadDir,
-                            @Value("${resume.upload.max-file-size:10485760}") long maxFileSize,
-                            @Value("${resume.upload.allowed-types:application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document}") String allowedTypes
+                            @Value("${resume.upload.max-file-size:1048576}") long maxFileSize,
+                            @Value("${resume.upload.allowed-types:application/pdf}") String allowedTypes
         ) {
         this.resumeRepository = resumeRepository;
         this.userRepository = userRepository;
+        this.uploadDir = uploadDir;
+        this.maxFileSize = maxFileSize;
+        this.allowedTypes = allowedTypes;
+    }
+
+    @Autowired
+    public ResumeService(
+            ResumeRepository resumeRepository,
+            UserRepository userRepository,
+            ResumeProfileService profileService,
+            @Value("${resume.upload.dir:uploads/resumes}") String uploadDir,
+            @Value("${resume.upload.max-file-size:1048576}") long maxFileSize,
+            @Value("${resume.upload.allowed-types:application/pdf}") String allowedTypes
+    ) {
+        this.resumeRepository = resumeRepository;
+        this.userRepository = userRepository;
+        this.profileService = profileService;
         this.uploadDir = uploadDir;
         this.maxFileSize = maxFileSize;
         this.allowedTypes = allowedTypes;
@@ -55,15 +75,31 @@ public class ResumeService {
         String contentType = file.getContentType();
 
         if (contentType == null || !isAllowedType(contentType)) {
-            throw new IllegalArgumentException("Tipo de arquivo não permitido. Apenas PDF e DOCX são aceitos.");
+            throw new IllegalArgumentException("Tipo de arquivo não permitido. Apenas PDF é aceito.");
+        }
+        if (!"application/pdf".equalsIgnoreCase(contentType)) {
+            throw new IllegalArgumentException("Tipo de arquivo não permitido. Apenas PDF é aceito.");
         }
 
         if (file.getSize() > maxFileSize) {
             throw new IllegalArgumentException("Arquivo excede o tamanho máximo de " + maxFileSize + " bytes");
         }
 
+        String originalFilename = sanitizeFileName(file.getOriginalFilename());
+        if (originalFilename == null || !originalFilename.toLowerCase().endsWith(".pdf")) {
+            throw new IllegalArgumentException("Envie um arquivo PDF.");
+        }
+
         // Valida o conteúdo real do arquivo antes de gravar no disco
         validateFileContent(file, contentType);
+
+        if (profileService != null) {
+            com.jobmatch.api.jobmatch.ResumeProfileResponse profile =
+                    profileService.createInitialResume(user, file, originalFilename);
+            Resume savedResume = resumeRepository.findById(profile.resumeId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Currículo criado não pôde ser recuperado."));
+            return toDto(savedResume);
+        }
 
         Path uploadPath = Paths.get(uploadDir);
         try {
@@ -72,8 +108,6 @@ public class ResumeService {
             throw new RuntimeException("Não foi possível criar diretório de upload: " + uploadDir, e);
         }
 
-        String originalFilename = sanitizeFileName(file.getOriginalFilename());
-        
         String storedFileName = UUID.randomUUID() + "_" + originalFilename;
         Path filePath = uploadPath.resolve(storedFileName);
 

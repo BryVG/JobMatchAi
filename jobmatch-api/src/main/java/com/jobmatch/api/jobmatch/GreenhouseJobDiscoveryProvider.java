@@ -21,23 +21,54 @@ public class GreenhouseJobDiscoveryProvider implements JobDiscoveryProvider {
 
     private final RestClient restClient;
     private final String configuredBoards;
+    private final boolean enabled;
+    private final int configuredLimit;
 
     @Autowired
     public GreenhouseJobDiscoveryProvider(
-            @Value("${JOBMATCH_GREENHOUSE_BOARDS:}") String configuredBoards
+            @Value("${JOBMATCH_GREENHOUSE_BOARDS:}") String configuredBoards,
+            @Value("${JOBMATCH_GREENHOUSE_ENABLED:true}") boolean enabled,
+            @Value("${JOBMATCH_GREENHOUSE_LIMIT:10}") int configuredLimit
     ) {
-        this(RestClient.builder(), configuredBoards);
+        this(RestClient.builder(), configuredBoards, enabled, configuredLimit);
     }
 
     GreenhouseJobDiscoveryProvider(RestClient.Builder restClientBuilder, String configuredBoards) {
+        this(restClientBuilder, configuredBoards, true, 10);
+    }
+
+    GreenhouseJobDiscoveryProvider(RestClient.Builder restClientBuilder, String configuredBoards, boolean enabled) {
+        this(restClientBuilder, configuredBoards, enabled, 10);
+    }
+
+    GreenhouseJobDiscoveryProvider(
+            RestClient.Builder restClientBuilder,
+            String configuredBoards,
+            boolean enabled,
+            int configuredLimit
+    ) {
         this.restClient = restClientBuilder.baseUrl("https://boards-api.greenhouse.io").build();
         this.configuredBoards = configuredBoards;
+        this.enabled = enabled;
+        this.configuredLimit = configuredLimit;
     }
 
     @Override
-    public List<Candidate> findCandidates(ResumeProfile profile) {
+    public List<OpportunityCandidate> findCandidates(ResumeProfile profile) {
+        return findCandidates(profile, null);
+    }
+
+    @Override
+    public List<OpportunityCandidate> findCandidates(ResumeProfile profile, JobDiscoveryRequest request) {
+        if (!enabled) {
+            return List.of();
+        }
         List<Board> boards = parseBoards();
-        List<Candidate> candidates = new ArrayList<>();
+        List<OpportunityCandidate> candidates = new ArrayList<>();
+        int limit = configuredLimit > 0 ? configuredLimit : 10;
+        if (request != null && request.limit() != null) {
+            limit = Math.min(limit, request.limit());
+        }
 
         for (Board board : boards) {
             BoardJobsResponse response = restClient.get()
@@ -52,15 +83,22 @@ public class GreenhouseJobDiscoveryProvider implements JobDiscoveryProvider {
                 if (job.id() == null || isBlank(job.title()) || isBlank(job.absoluteUrl())) {
                     continue;
                 }
-                candidates.add(new Candidate(
+                candidates.add(new OpportunityCandidate(
                         board.token() + ":" + job.id(),
                         job.title().trim(),
                         board.company(),
                         job.location() == null ? "" : nullToEmpty(job.location().name()),
+                        null,
+                        null,
+                        null,
+                        makeFullDescription(job.content()),
                         job.absoluteUrl().trim(),
-                        makeSnippet(job.content())
+                        board.company(),
+                        "GREENHOUSE",
+                        board.token() + ":" + job.id(),
+                        "NEEDS_VERIFICATION"
                 ));
-                if (candidates.size() >= MAX_CANDIDATES) {
+                if (candidates.size() >= limit) {
                     return candidates;
                 }
             }
@@ -88,7 +126,7 @@ public class GreenhouseJobDiscoveryProvider implements JobDiscoveryProvider {
         return boards;
     }
 
-    private String makeSnippet(String content) {
+    private String makeFullDescription(String content) {
         if (content == null || content.isBlank()) {
             return "";
         }
@@ -96,11 +134,7 @@ public class GreenhouseJobDiscoveryProvider implements JobDiscoveryProvider {
         plainText = SCRIPT_BLOCK.matcher(plainText).replaceAll(" ");
         plainText = HTML_TAG.matcher(plainText).replaceAll(" ");
         plainText = plainText.replaceAll("\\s+", " ").trim();
-        String safeText = PiiRedactor.redactField(plainText);
-        if (safeText.length() <= 600) {
-            return safeText;
-        }
-        return safeText.substring(0, 600);
+        return PiiRedactor.redactField(plainText);
     }
 
     private boolean isBlank(String value) {

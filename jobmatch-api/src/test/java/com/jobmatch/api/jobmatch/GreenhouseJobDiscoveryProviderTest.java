@@ -30,7 +30,7 @@ class GreenhouseJobDiscoveryProviderTest {
                 "example|Example Company"
         );
 
-        List<JobDiscoveryProvider.Candidate> candidates = provider.findCandidates(new ResumeProfile());
+        List<OpportunityCandidate> candidates = provider.findCandidates(new ResumeProfile());
 
         assertEquals(1, candidates.size());
         assertEquals("Backend Engineer", candidates.get(0).title());

@@ -176,7 +176,7 @@ class ResumeServiceExtendedTest {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
                 resumeService.saveResume(file, dto));
 
-        assertTrue(exception.getMessage().contains("não é um pacote ZIP válido"));
+        assertTrue(exception.getMessage().contains("Apenas PDF"));
         verify(resumeRepository, never()).save(any());
     }
 }

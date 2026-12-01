@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Size;
@@ -33,6 +34,23 @@ public class ResumeProfile {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "resume_id", nullable = true)
+    private com.jobmatch.api.resume.Resume resume;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "resume_file_version_id")
+    private com.jobmatch.api.resume.ResumeFileVersion resumeFileVersion;
+
+    @Column(name = "version_number")
+    private Integer versionNumber;
+
+    @Column(name = "profile_content_hash", length = 64)
+    private String profileContentHash;
+
+    @Column(name = "extracted_at")
+    private LocalDateTime extractedAt;
 
     @Size(max = 120)
     @Column(name = "target_role", length = 120)

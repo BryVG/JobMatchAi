@@ -4,15 +4,9 @@ import java.util.List;
 
 public interface JobDiscoveryProvider {
 
-    List<Candidate> findCandidates(ResumeProfile profile);
+    List<OpportunityCandidate> findCandidates(ResumeProfile profile);
 
-    record Candidate(
-            String candidateId,
-            String title,
-            String company,
-            String location,
-            String originalUrl,
-            String snippet
-    ) {
+    default List<OpportunityCandidate> findCandidates(ResumeProfile profile, JobDiscoveryRequest request) {
+        return findCandidates(profile);
     }
 }

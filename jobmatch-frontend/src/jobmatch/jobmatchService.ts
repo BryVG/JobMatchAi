@@ -6,6 +6,7 @@ import type {
   DiscoveredJob,
   ResumeProfile,
   ResumeProfileUpdate,
+  JobDiscoveryRequest,
 } from './jobmatch.types';
 
 export async function uploadResumeProfile(
@@ -30,21 +31,33 @@ export async function uploadResumeProfile(
   return response.data;
 }
 
-export async function getResumeProfile({ signal }: RequestOptions = {}): Promise<ResumeProfile> {
-  const response = await api.get<ResumeProfile>('/jobmatch/profile', { signal });
+export async function getResumeProfile(
+  resumeId?: string,
+  userId?: string,
+  { signal }: RequestOptions = {},
+): Promise<ResumeProfile> {
+  const response = await api.get<ResumeProfile>('/jobmatch/profile', {
+    signal,
+    params: resumeId && userId ? { resumeId, userId } : undefined,
+  });
   return response.data;
 }
 
 export async function updateResumeProfile(
   profile: ResumeProfileUpdate,
+  resumeId?: string,
+  userId?: string,
   { signal }: RequestOptions = {},
 ): Promise<ResumeProfile> {
-  const response = await api.put<ResumeProfile>('/jobmatch/profile', profile, { signal });
+  const response = await api.put<ResumeProfile>('/jobmatch/profile', profile, {
+    signal,
+    params: resumeId && userId ? { resumeId, userId } : undefined,
+  });
   return response.data;
 }
 
-export async function discoverJobs({ signal }: RequestOptions = {}): Promise<DiscoveredJob[]> {
-  const response = await api.post<DiscoveredJob[]>('/jobmatch/discover', undefined, { signal });
+export async function discoverJobs(request: JobDiscoveryRequest | undefined, { signal }: RequestOptions = {}): Promise<DiscoveredJob[]> {
+  const response = await api.post<DiscoveredJob[]>('/jobmatch/discover', request, { signal });
   return response.data;
 }
 

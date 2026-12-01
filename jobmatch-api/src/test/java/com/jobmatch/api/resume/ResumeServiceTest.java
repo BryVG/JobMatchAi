@@ -90,24 +90,18 @@ class ResumeServiceTest {
     }
 
     @Test
-    void deveSalvarDocxValido() throws Exception {
+    void deveRejeitarDocx() throws Exception {
         UUID userId = UUID.randomUUID();
         User user = createUser(userId);
         when(userRepository.findById(userId)).thenReturn(java.util.Optional.of(user));
         byte[] docxContent = createMinimalDocxZip();
         MultipartFile file = createDocxFile("curriculo.docx", docxContent);
-        Resume savedResume = new Resume();
-        savedResume.setId(UUID.randomUUID());
-        savedResume.setUser(user);
-        savedResume.setFileName("curriculo.docx");
-        savedResume.setFileUrl("stored.docx");
-        savedResume.setExtractedText("texto extraído");
-        savedResume.setCreatedAt(java.time.LocalDateTime.now());
-        when(resumeRepository.save(any(Resume.class))).thenReturn(savedResume);
-        ResumeResponseDTO result = resumeService.saveResume(file, createDto(userId));
-        assertNotNull(result);
-        assertEquals(userId, result.getUserId());
-        verify(resumeRepository, times(1)).save(any(Resume.class));
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> resumeService.saveResume(file, createDto(userId))
+        );
+        assertTrue(exception.getMessage().contains("Apenas PDF"));
+        verify(resumeRepository, never()).save(any());
     }
 
     @Test

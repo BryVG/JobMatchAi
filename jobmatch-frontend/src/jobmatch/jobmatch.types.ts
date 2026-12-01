@@ -23,10 +23,28 @@ export interface DiscoveredJob {
   title: string;
   company: string;
   originalUrl: string;
-  compatibilityScore: number;
-  justification: string;
+  compatibilityScore: number | null;
+  justification: string | null;
   status: ApplicationStatus;
   updatedAt: string | null;
+  location?: string | null;
+  workMode?: string | null;
+  experienceLevel?: string | null;
+  source?: string | null;
+  publicationDate?: string | null;
+  verificationStatus?: string | null;
+  resumeProfileId?: string | null;
+  profileVersion?: string | null;
+}
+
+export interface JobDiscoveryRequest {
+  userId: string;
+  resumeId: string;
+  targetRole: string;
+  location: string;
+  radiusKm: number;
+  experienceLevel: string;
+  limit: number;
 }
 
 export interface ApiErrorResponse {
