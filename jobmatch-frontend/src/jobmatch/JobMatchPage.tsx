@@ -1,24 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ApplicationStatus, DiscoveredJob, ResumeProfile, ResumeProfileUpdate } from './jobmatch.types';
+import type { ApplicationStatus, DiscoveredJob, ResumeProfile } from './jobmatch.types';
 import {
   discoverJobs,
   getJobMatchError,
   getResumeProfile,
+  getResumeVersions,
   listDiscoveredJobs,
+  listResumeEvaluations,
   updateJobStatus,
-  updateResumeProfile,
-  uploadResumeProfile,
 } from './jobmatchService';
 import OpportunityCard from './OpportunityCard';
 import ProfileEditor from './ProfileEditor';
 import './jobmatch.css';
-import { listResumesByUser } from '../services/resumeService';
+import { listResumesByUser, replaceResume, uploadResume } from '../services/resumeService';
 import type { ResumeResponseDTO } from '../types/resume.types';
 
 const configuredUserId = import.meta.env.VITE_DEV_USER_ID?.trim() || '';
+console.log('Configured User ID:', configuredUserId);
 
 export default function JobMatchPage() {
   const [profile, setProfile] = useState<ResumeProfile | null>(null);
+  const [versions, setVersions] = useState<ResumeProfile[]>([]);
+  const [evaluations, setEvaluations] = useState<DiscoveredJob[]>([]);
   const [jobs, setJobs] = useState<DiscoveredJob[]>([]);
   const [pageError, setPageError] = useState('');
   const [profileError, setProfileError] = useState('');
@@ -32,33 +35,23 @@ export default function JobMatchPage() {
   const [targetRole, setTargetRole] = useState('');
   const [location, setLocation] = useState('');
   const [radiusKm, setRadiusKm] = useState(50);
-  const [experienceLevel, setExperienceLevel] = useState('Júnior');
+  const [experienceLevel, setExperienceLevel] = useState('');
   const [limit, setLimit] = useState(10);
 
   const loadData = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setPageError('');
-    const [profileResult, jobsResult] = await Promise.allSettled([
-      getResumeProfile(undefined, undefined, { signal }),
-      listDiscoveredJobs({ signal }),
-    ]);
-
-    if (signal.aborted) {
-      return;
+    try {
+      setJobs(await listDiscoveredJobs({ signal }));
+    } catch (error: unknown) {
+      if (!signal.aborted) {
+        setPageError(getJobMatchError(error));
+      }
+    } finally {
+      if (!signal.aborted) {
+        setLoading(false);
+      }
     }
-
-    if (profileResult.status === 'fulfilled') {
-      setProfile(profileResult.value);
-    } else if (getStatus(profileResult.reason) !== 404) {
-      setProfileError(getJobMatchError(profileResult.reason));
-    }
-
-    if (jobsResult.status === 'fulfilled') {
-      setJobs(jobsResult.value);
-    } else {
-      setPageError(getJobMatchError(jobsResult.reason));
-    }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -72,47 +65,84 @@ export default function JobMatchPage() {
             setResumeId((current) => current || items[0].id);
           }
         })
-        .catch((error: unknown) => setJobError(getJobMatchError(error)));
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            setJobError(getJobMatchError(error));
+          }
+        });
     }
     return () => controller.abort();
   }, [loadData]);
 
   useEffect(() => {
     if (!resumeId || !configuredUserId) {
+      setProfile(null);
+      setVersions([]);
+      setEvaluations([]);
       return;
     }
     const controller = new AbortController();
-    void getResumeProfile(resumeId, configuredUserId, { signal: controller.signal })
-      .then((currentProfile) => setProfile(currentProfile))
+    void Promise.all([
+      getResumeProfile(resumeId, configuredUserId, { signal: controller.signal }),
+      getResumeVersions(resumeId, configuredUserId, { signal: controller.signal }),
+      listResumeEvaluations(resumeId, configuredUserId, { signal: controller.signal }),
+    ])
+      .then(([currentProfile, resumeVersions, resumeEvaluations]) => {
+        setProfile(currentProfile);
+        setVersions(resumeVersions);
+        setEvaluations(resumeEvaluations);
+        setProfileError('');
+      })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
+          setProfile(null);
+          setVersions([]);
+          setEvaluations([]);
           setProfileError(getJobMatchError(error));
         }
       });
     return () => controller.abort();
   }, [resumeId]);
 
-  async function handleUpload(file: File | null, text: string): Promise<boolean> {
+  async function handleUpload(file: File): Promise<boolean> {
+    if (!configuredUserId) {
+      setProfileError('Configure um usuário antes de enviar um currículo.');
+      return false;
+    }
+    if (file.size > 1024 * 1024) {
+      setProfileError('O PDF deve ter no máximo 1 MB.');
+      return false;
+    }
+
     setBusy(true);
     setProfileError('');
     try {
-      setProfile(await uploadResumeProfile(file, text));
+      if (resumeId) {
+        await replaceResume(resumeId, configuredUserId, file);
+        const [currentProfile, resumeList, resumeVersions, resumeEvaluations] = await Promise.all([
+          getResumeProfile(resumeId, configuredUserId),
+          listResumesByUser(configuredUserId),
+          getResumeVersions(resumeId, configuredUserId),
+          listResumeEvaluations(resumeId, configuredUserId),
+        ]);
+        setProfile(currentProfile);
+        setResumes(resumeList);
+        setVersions(resumeVersions);
+        setEvaluations(resumeEvaluations);
+      } else {
+        const createdResume = await uploadResume({
+          file,
+          userId: configuredUserId,
+          fileName: file.name,
+          fileUrl: file.name,
+        });
+        setResumes((current) => [createdResume, ...current]);
+        setResumeId(createdResume.id);
+      }
       return true;
     } catch (error: unknown) {
       setProfileError(getJobMatchError(error));
       return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleSaveProfile(updatedProfile: ResumeProfileUpdate) {
-    setBusy(true);
-    setProfileError('');
-    try {
-      setProfile(await updateResumeProfile(updatedProfile, resumeId || undefined, configuredUserId || undefined));
-    } catch (error: unknown) {
-      setProfileError(getJobMatchError(error));
     } finally {
       setBusy(false);
     }
@@ -126,7 +156,7 @@ export default function JobMatchPage() {
     setDiscovering(true);
     setJobError('');
     try {
-      const discoveredJobs = await discoverJobs({
+      const request = {
         userId: configuredUserId,
         resumeId,
         targetRole,
@@ -134,8 +164,10 @@ export default function JobMatchPage() {
         radiusKm,
         experienceLevel,
         limit,
-      });
+      };
+      const discoveredJobs = await discoverJobs(request);
       setJobs(discoveredJobs);
+      setEvaluations(await listResumeEvaluations(resumeId, configuredUserId));
       if (discoveredJobs.length === 0) {
         setJobError('Nenhuma vaga compatível foi encontrada nas fontes configuradas.');
       }
@@ -184,7 +216,7 @@ export default function JobMatchPage() {
         <div className="jobmatch-section-heading">
           <div>
             <h2>Critérios da pesquisa</h2>
-            <p>Selecione o currículo usado nesta execução.</p>
+            <p>Os filtros são informados pelo usuário e não são preenchidos pelo currículo.</p>
           </div>
         </div>
         <div className="jobmatch-profile-form">
@@ -212,6 +244,7 @@ export default function JobMatchPage() {
           <label>
             Nível
             <select value={experienceLevel} onChange={(event) => setExperienceLevel(event.target.value)}>
+              <option value="">Qualquer nível</option>
               <option>Estágio</option>
               <option>Júnior</option>
               <option>Pleno</option>
@@ -226,13 +259,47 @@ export default function JobMatchPage() {
         </div>
       </section>
 
-      <ProfileEditor
-        profile={profile}
-        busy={busy}
-        loading={loading}
-        onUpload={handleUpload}
-        onSave={handleSaveProfile}
-      />
+      <ProfileEditor profile={profile} busy={busy} loading={loading} onUpload={handleUpload} />
+
+      <section className="jobmatch-panel">
+        <div className="jobmatch-section-heading">
+          <div>
+            <h2>Histórico do currículo e avaliações</h2>
+            <p>Versões anteriores mantêm metadados e avaliações, mas não o PDF ou texto integral.</p>
+          </div>
+        </div>
+        {versions.length === 0 ? (
+          <p className="jobmatch-state">Nenhuma versão disponível.</p>
+        ) : (
+          <div className="jobmatch-opportunity-list">
+            {versions.map((version) => {
+              const versionEvaluations = evaluations.filter((evaluation) => evaluation.resumeProfileId === version.id);
+              return (
+                <article className="jobmatch-opportunity" key={version.id}>
+                  <div className="jobmatch-opportunity-copy">
+                    <h3>Versão {version.versionNumber ?? 'indisponível'} — {version.fileName ?? 'Currículo'}</h3>
+                    <span>Atualizada: {version.createdAt ?? version.updatedAt ?? 'indisponível'}</span>
+                    <span>Estado do arquivo: {version.fileState ?? 'indisponível'}</span>
+                    {version.fileHash && <span>SHA-256: {version.fileHash}</span>}
+                    <span>{versionEvaluations.length} avaliação(ões)</span>
+                    {versionEvaluations.map((evaluation) => (
+                      <div key={`${evaluation.id}-${evaluation.resumeProfileId}`}>
+                        <strong>{evaluation.title} — {evaluation.company}</strong>
+                        <span>
+                          {evaluation.compatibilityScore == null
+                            ? 'Score indisponível'
+                            : `${evaluation.compatibilityScore}%`}
+                        </span>
+                        <span>{evaluation.summary ?? evaluation.justification ?? 'Detalhes indisponíveis.'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <section className="jobmatch-panel">
         <div className="jobmatch-section-heading">
@@ -261,15 +328,4 @@ export default function JobMatchPage() {
       </section>
     </main>
   );
-}
-
-function getStatus(error: unknown): number | undefined {
-  if (typeof error === 'object' && error !== null && 'response' in error) {
-    const response = error.response;
-    if (typeof response === 'object' && response !== null && 'status' in response
-      && typeof response.status === 'number') {
-      return response.status;
-    }
-  }
-  return undefined;
 }

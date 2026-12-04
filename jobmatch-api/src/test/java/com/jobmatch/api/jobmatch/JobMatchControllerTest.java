@@ -17,7 +17,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -42,25 +41,39 @@ class JobMatchControllerTest {
     }
 
     @Test
-    void uploadsTextAndReturnsStructuredProfile() throws Exception {
-        ResumeProfileResponse response = new ResumeProfileResponse(
-                UUID.randomUUID(), "Analista de Dados", "Pleno", List.of("Python"), null, null, null
-        );
-        when(profileService.extractAndSave(null, "Analista de Dados Pleno Python")).thenReturn(response);
+    void getsCurrentResumeVersionByResumeAndUser() throws Exception {
+        UUID resumeId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        ResumeProfileResponse response = profileResponse(resumeId);
+        when(profileService.getProfile(resumeId, userId)).thenReturn(response);
 
-        mockMvc.perform(multipart("/api/jobmatch/profile")
-                        .param("text", "Analista de Dados Pleno Python"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.targetRole").value("Analista de Dados"))
-                .andExpect(jsonPath("$.skills[0]").value("Python"));
+        mockMvc.perform(get("/api/jobmatch/profile")
+                        .param("resumeId", resumeId.toString())
+                        .param("userId", userId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.versionNumber").value(2))
+                .andExpect(jsonPath("$.fileHash").value("abc123"));
     }
 
     @Test
-    void returnsSortedJobsEndpointResult() throws Exception {
+    void returnsResumeVersionHistory() throws Exception {
+        UUID resumeId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(profileService.getVersions(resumeId, userId)).thenReturn(List.of(profileResponse(resumeId)));
+
+        mockMvc.perform(get("/api/jobmatch/profile/versions")
+                        .param("resumeId", resumeId.toString())
+                        .param("userId", userId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].versionNumber").value(2));
+    }
+
+    @Test
+    void returnsDiscoveredJobs() throws Exception {
         when(discoveryService.listJobs()).thenReturn(List.of(
                 new DiscoveredJobResponse(
                         UUID.randomUUID(), "Engenheiro", "Empresa", "https://example.com/job",
-                        90, "Stack compatível.", ApplicationStatus.SALVA, null
+                        90, "Resumo estruturado.", ApplicationStatus.SALVA, null
                 )
         ));
 
@@ -74,7 +87,7 @@ class JobMatchControllerTest {
         UUID id = UUID.randomUUID();
         DiscoveredJobResponse response = new DiscoveredJobResponse(
                 id, "Engenheiro", "Empresa", "https://example.com/job",
-                90, "Stack compatível.", ApplicationStatus.ENTREVISTA, null
+                90, "Resumo estruturado.", ApplicationStatus.ENTREVISTA, null
         );
         when(discoveryService.updateStatus(eq(id), eq(ApplicationStatus.ENTREVISTA))).thenReturn(response);
 
@@ -89,11 +102,25 @@ class JobMatchControllerTest {
     }
 
     @Test
-    void triggersDiscoveryEndpoint() throws Exception {
-        when(discoveryService.discover()).thenReturn(List.of());
+    void requiresUserRequestForDiscovery() throws Exception {
+        UUID resumeId = UUID.randomUUID();
+        JobDiscoveryRequest request = new JobDiscoveryRequest(
+                UUID.randomUUID(), resumeId, "Biólogo", "Manaus", 20, "Pleno", 10
+        );
+        when(discoveryService.discover(any())).thenReturn(List.of());
 
-        mockMvc.perform(post("/api/jobmatch/discover"))
+        mockMvc.perform(post("/api/jobmatch/discover")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
+        verify(discoveryService).discover(eq(request));
+    }
+
+    private ResumeProfileResponse profileResponse(UUID resumeId) {
+        return new ResumeProfileResponse(
+                UUID.randomUUID(), resumeId, 2, "resume.pdf", "abc123",
+                4096L, "application/pdf", "DELETED", null, null
+        );
     }
 }

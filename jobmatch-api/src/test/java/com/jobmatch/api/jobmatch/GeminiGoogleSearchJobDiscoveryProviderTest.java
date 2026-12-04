@@ -7,6 +7,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,10 +38,7 @@ class GeminiGoogleSearchJobDiscoveryProviderTest {
                 "gemini-2.5-flash",
                 true
         );
-        ResumeProfile profile = new ResumeProfile();
-        profile.setTargetRole("Analista de Dados");
-
-        List<OpportunityCandidate> candidates = provider.findCandidates(profile);
+        List<OpportunityCandidate> candidates = provider.findCandidates(request());
 
         assertEquals(1, candidates.size());
         assertEquals("Analista de Dados Júnior", candidates.get(0).title());
@@ -57,10 +55,7 @@ class GeminiGoogleSearchJobDiscoveryProviderTest {
                 "gemini-2.5-flash",
                 true
         );
-        ResumeProfile profile = new ResumeProfile();
-        profile.setTargetRole("Analista de Dados");
-
-        assertThrows(JobDiscoveryConfigurationException.class, () -> provider.findCandidates(profile));
+        assertThrows(JobDiscoveryConfigurationException.class, () -> provider.findCandidates(request()));
     }
 
     @Test
@@ -73,6 +68,18 @@ class GeminiGoogleSearchJobDiscoveryProviderTest {
                 false
         );
 
-        assertTrue(provider.findCandidates(new ResumeProfile()).isEmpty());
+        assertTrue(provider.findCandidates(request()).isEmpty());
+    }
+
+    private JobDiscoveryRequest request() {
+        return new JobDiscoveryRequest(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "Analista de Dados",
+                "Indaiatuba, SP",
+                50,
+                "Júnior",
+                10
+        );
     }
 }

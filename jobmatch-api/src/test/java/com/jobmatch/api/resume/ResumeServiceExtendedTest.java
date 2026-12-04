@@ -1,6 +1,7 @@
 package com.jobmatch.api.resume;
 
 import com.jobmatch.api.common.exception.ResourceNotFoundException;
+import com.jobmatch.api.jobmatch.ResumeProfileService;
 import com.jobmatch.api.user.User;
 import com.jobmatch.api.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,9 @@ class ResumeServiceExtendedTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ResumeProfileService profileService;
+
     private ResumeService resumeService;
 
     @TempDir
@@ -44,6 +48,7 @@ class ResumeServiceExtendedTest {
         resumeService = new ResumeService(
                 resumeRepository,
                 userRepository,
+                profileService,
                 tempDir.toString(),
                 1024L,
                 "application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -59,7 +64,6 @@ class ResumeServiceExtendedTest {
         dto.setUserId(userId);
         dto.setFileName("curriculo.pdf");
         dto.setFileUrl("curriculo.pdf");
-        dto.setExtractedText("texto extraído");
     }
 
     private MultipartFile createPdfFile(String fileName, byte[] content) {

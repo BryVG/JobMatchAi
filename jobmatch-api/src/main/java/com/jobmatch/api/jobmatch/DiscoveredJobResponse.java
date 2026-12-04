@@ -1,6 +1,7 @@
 package com.jobmatch.api.jobmatch;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public record DiscoveredJobResponse(
@@ -19,7 +20,13 @@ public record DiscoveredJobResponse(
         String publicationDate,
         String verificationStatus,
         UUID resumeProfileId,
-        String profileVersion
+        String profileVersion,
+        String summary,
+        List<String> matchedRequirements,
+        List<String> missingRequirements,
+        List<String> strengths,
+        List<String> gaps,
+        String recommendation
 ) {
     public DiscoveredJobResponse(
             UUID id,
@@ -32,6 +39,6 @@ public record DiscoveredJobResponse(
             LocalDateTime updatedAt
     ) {
         this(id, title, company, originalUrl, compatibilityScore, justification, status, updatedAt,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 }

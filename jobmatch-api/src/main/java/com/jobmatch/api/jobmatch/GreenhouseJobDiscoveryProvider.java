@@ -54,19 +54,14 @@ public class GreenhouseJobDiscoveryProvider implements JobDiscoveryProvider {
     }
 
     @Override
-    public List<OpportunityCandidate> findCandidates(ResumeProfile profile) {
-        return findCandidates(profile, null);
-    }
-
-    @Override
-    public List<OpportunityCandidate> findCandidates(ResumeProfile profile, JobDiscoveryRequest request) {
+    public List<OpportunityCandidate> findCandidates(JobDiscoveryRequest request) {
         if (!enabled) {
             return List.of();
         }
         List<Board> boards = parseBoards();
         List<OpportunityCandidate> candidates = new ArrayList<>();
         int limit = configuredLimit > 0 ? configuredLimit : 10;
-        if (request != null && request.limit() != null) {
+        if (request.limit() != null) {
             limit = Math.min(limit, request.limit());
         }
 
@@ -87,16 +82,16 @@ public class GreenhouseJobDiscoveryProvider implements JobDiscoveryProvider {
                         board.token() + ":" + job.id(),
                         job.title().trim(),
                         board.company(),
-                        job.location() == null ? "" : nullToEmpty(job.location().name()),
+                        job.location() == null ? null : nullableText(job.location().name()),
                         null,
                         null,
                         null,
                         makeFullDescription(job.content()),
                         job.absoluteUrl().trim(),
-                        board.company(),
+                        "Greenhouse",
                         "GREENHOUSE",
                         board.token() + ":" + job.id(),
-                        "NEEDS_VERIFICATION"
+                        null
                 ));
                 if (candidates.size() >= limit) {
                     return candidates;
@@ -128,12 +123,15 @@ public class GreenhouseJobDiscoveryProvider implements JobDiscoveryProvider {
 
     private String makeFullDescription(String content) {
         if (content == null || content.isBlank()) {
-            return "";
+            return null;
         }
         String plainText = HtmlUtils.htmlUnescape(HtmlUtils.htmlUnescape(content));
         plainText = SCRIPT_BLOCK.matcher(plainText).replaceAll(" ");
         plainText = HTML_TAG.matcher(plainText).replaceAll(" ");
         plainText = plainText.replaceAll("\\s+", " ").trim();
+        if (plainText.isBlank()) {
+            return null;
+        }
         return PiiRedactor.redactField(plainText);
     }
 
@@ -141,8 +139,8 @@ public class GreenhouseJobDiscoveryProvider implements JobDiscoveryProvider {
         return value == null || value.isBlank();
     }
 
-    private String nullToEmpty(String value) {
-        return value == null ? "" : value.trim();
+    private String nullableText(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

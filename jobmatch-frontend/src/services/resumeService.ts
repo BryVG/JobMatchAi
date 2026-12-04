@@ -11,7 +11,7 @@ export async function listResumesByUser(
 }
 
 export async function uploadResume(
-  { file, userId, fileName, fileUrl, extractedText }: UploadResumePayload,
+  { file, userId, fileName, fileUrl }: UploadResumePayload,
   { signal }: RequestOptions = {},
 ): Promise<ResumeResponseDTO> {
   if (!file || file.size === 0) {
@@ -27,12 +27,20 @@ export async function uploadResume(
   formData.append('fileName', fileName);
   formData.append('fileUrl', fileUrl);
 
-  if (extractedText != null) {
-    formData.append('extractedText', extractedText);
-  }
-
   const response = await api.post<ResumeResponseDTO>('/resumes', formData, { signal });
   return response.data;
+}
+
+export async function replaceResume(
+  resumeId: UUID,
+  userId: UUID,
+  file: File,
+  { signal }: RequestOptions = {},
+): Promise<void> {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('userId', userId);
+  await api.put<void>(`/resumes/${resumeId}`, formData, { signal });
 }
 
 export async function deleteResume(id: UUID, { signal }: RequestOptions = {}): Promise<void> {

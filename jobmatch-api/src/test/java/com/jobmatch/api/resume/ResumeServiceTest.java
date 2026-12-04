@@ -4,13 +4,10 @@ import com.jobmatch.api.user.User;
 import com.jobmatch.api.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -20,21 +17,21 @@ import static org.mockito.Mockito.*;
 
 class ResumeServiceTest {
 
-    @TempDir
-    Path tempDir;
-
     private ResumeRepository resumeRepository;
     private UserRepository userRepository;
+    private com.jobmatch.api.jobmatch.ResumeProfileService profileService;
     private ResumeService resumeService;
 
     @BeforeEach
     void setUp() {
         resumeRepository = mock(ResumeRepository.class);
         userRepository = mock(UserRepository.class);
+        profileService = mock(com.jobmatch.api.jobmatch.ResumeProfileService.class);
         resumeService = new ResumeService(
                 resumeRepository,
                 userRepository,
-                tempDir.toString(),
+                profileService,
+                "uploads/resumes",
                 10485760L,
                 "application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         );
@@ -61,7 +58,6 @@ class ResumeServiceTest {
         dto.setUserId(userId);
         dto.setFileName("curriculo.pdf");
         dto.setFileUrl("curriculo.pdf");
-        dto.setExtractedText("texto extraído");
         return dto;
     }
 
@@ -73,20 +69,23 @@ class ResumeServiceTest {
         byte[] pdfContent = "%PDF-1.7\n%âãÏÓ\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
         MultipartFile file = createPdfFile("curriculo.pdf", pdfContent);
         Resume savedResume = new Resume();
-        savedResume.setId(UUID.randomUUID());
+        UUID resumeId = UUID.randomUUID();
+        savedResume.setId(resumeId);
         savedResume.setUser(user);
         savedResume.setFileName("curriculo.pdf");
         savedResume.setCreatedAt(java.time.LocalDateTime.now());
-        when(resumeRepository.save(any(Resume.class))).thenReturn(savedResume);
+        when(profileService.createInitialResume(user, file, "curriculo.pdf")).thenReturn(
+                new com.jobmatch.api.jobmatch.ResumeProfileResponse(
+                        UUID.randomUUID(), resumeId, 1, "curriculo.pdf", "abc123",
+                        (long) pdfContent.length, "application/pdf", "CONFIRMED", null, null
+                )
+        );
+        when(resumeRepository.findById(resumeId)).thenReturn(java.util.Optional.of(savedResume));
         ResumeResponseDTO result = resumeService.saveResume(file, createDto(userId));
         assertNotNull(result);
         assertEquals(userId, result.getUserId());
         assertEquals("curriculo.pdf", result.getFileName());
-        verify(resumeRepository, times(1)).save(any(Resume.class));
-        java.util.List<Path> files = Files.list(tempDir).toList();
-        assertEquals(1, files.size());
-        String fileName = files.get(0).getFileName().toString();
-        assertTrue(fileName.endsWith("_curriculo.pdf"));
+        verify(profileService).createInitialResume(user, file, "curriculo.pdf");
     }
 
     @Test
@@ -141,18 +140,18 @@ class ResumeServiceTest {
     }
 
     @Test
-    void deveLimparArquivoQuandoPersistenciaFalhar() throws Exception {
+    void deveDelegarPersistenciaParaFluxoVersionado() throws Exception {
         UUID userId = UUID.randomUUID();
         User user = createUser(userId);
         when(userRepository.findById(userId)).thenReturn(java.util.Optional.of(user));
         byte[] pdfContent = "%PDF-1.7\n%âãÏÓ\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
         MultipartFile file = createPdfFile("curriculo.pdf", pdfContent);
-        when(resumeRepository.save(any(Resume.class))).thenThrow(new RuntimeException("Falha de banco"));
-        RuntimeException exception = assertThrows(RuntimeException.class, () ->
-                resumeService.saveResume(file, createDto(userId)));
-        assertTrue(exception.getMessage().contains("Erro ao salvar currículo"));
-        java.util.List<Path> files = Files.list(tempDir).toList();
-        assertEquals(0, files.size(), "Diretório deve estar vazio após falha de persistência");
+        when(profileService.createInitialResume(user, file, "curriculo.pdf"))
+                .thenThrow(new RuntimeException("Falha de banco"));
+        RuntimeException exception = assertThrows(RuntimeException.class,
+                () -> resumeService.saveResume(file, createDto(userId)));
+        assertEquals("Falha de banco", exception.getMessage());
+        verify(resumeRepository, never()).save(any(Resume.class));
     }
 
     private byte[] createMinimalDocxZip() throws Exception {

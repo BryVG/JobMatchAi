@@ -2,20 +2,15 @@ export type ApplicationStatus = 'SALVA' | 'CANDIDATADA' | 'ENTREVISTA';
 
 export interface ResumeProfile {
   id: string;
-  targetRole: string | null;
-  seniority: string | null;
-  skills: string[];
-  location: string | null;
-  workMode: string | null;
+  resumeId: string | null;
+  versionNumber: number | null;
+  fileName: string | null;
+  fileHash: string | null;
+  fileSize: number | null;
+  mimeType: string | null;
+  fileState: string | null;
+  createdAt: string | null;
   updatedAt: string | null;
-}
-
-export interface ResumeProfileUpdate {
-  targetRole: string;
-  seniority: string;
-  skills: string[];
-  location: string;
-  workMode: string;
 }
 
 export interface DiscoveredJob {
@@ -35,6 +30,12 @@ export interface DiscoveredJob {
   verificationStatus?: string | null;
   resumeProfileId?: string | null;
   profileVersion?: string | null;
+  summary?: string | null;
+  matchedRequirements?: string[] | null;
+  missingRequirements?: string[] | null;
+  strengths?: string[] | null;
+  gaps?: string[] | null;
+  recommendation?: 'STRONGLY_RECOMMENDED' | 'RECOMMENDED' | 'CONSIDER' | 'NOT_RECOMMENDED' | null;
 }
 
 export interface JobDiscoveryRequest {

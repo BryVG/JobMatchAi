@@ -1,5 +1,8 @@
 package com.jobmatch.api.jobmatch;
 
+import com.jobmatch.api.resume.Resume;
+import com.jobmatch.api.resume.ResumeFileVersion;
+import com.jobmatch.api.resume.ResumeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -7,82 +10,87 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class JobDiscoveryServiceTest {
 
-    private ResumeProfileRepository profileRepository;
     private DiscoveredJobRepository discoveredJobRepository;
     private JobDiscoveryProvider provider;
-    private GeminiCompatibilityClient compatibilityClient;
+    private ResumeRepository resumeRepository;
+    private DiscoveredJobEvaluationRepository evaluationRepository;
+    private OpportunityCompatibilityEvaluator compatibilityEvaluator;
     private JobDiscoveryService service;
 
     @BeforeEach
     void setUp() {
-        profileRepository = mock(ResumeProfileRepository.class);
         discoveredJobRepository = mock(DiscoveredJobRepository.class);
         provider = mock(JobDiscoveryProvider.class);
-        compatibilityClient = mock(GeminiCompatibilityClient.class);
+        resumeRepository = mock(ResumeRepository.class);
+        evaluationRepository = mock(DiscoveredJobEvaluationRepository.class);
+        compatibilityEvaluator = mock(OpportunityCompatibilityEvaluator.class);
         service = new JobDiscoveryService(
-                profileRepository,
                 discoveredJobRepository,
                 provider,
-                compatibilityClient
+                resumeRepository,
+                evaluationRepository,
+                compatibilityEvaluator
         );
     }
 
     @Test
-    void persistsOnlyOpportunityMetadataAndReturnsScoreOrder() {
-        ResumeProfile profile = profile();
-        when(profileRepository.findFirstByOrderByUpdatedAtDesc()).thenReturn(Optional.of(profile));
-        OpportunityCandidate lower = candidate("board:1", "https://example.com/1");
-        OpportunityCandidate higher = candidate("board:2", "https://example.com/2");
-        when(provider.findCandidates(profile)).thenReturn(List.of(lower, higher));
-        when(compatibilityClient.evaluate(profile, List.of(lower, higher))).thenReturn(List.of(
-                new GeminiCompatibilityClient.Evaluation("board:1", 72, "Compatibilidade parcial."),
-                new GeminiCompatibilityClient.Evaluation("board:2", 94, "Experiência e stack alinhadas.")
-        ));
-        when(discoveredJobRepository.findByOriginalUrl(any())).thenReturn(Optional.empty());
-        when(discoveredJobRepository.save(any(DiscoveredJob.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+    void sendsOnlyUserProvidedSearchRequestToProvider() {
+        UUID userId = UUID.randomUUID();
+        UUID resumeId = UUID.randomUUID();
+        JobDiscoveryRequest request = new JobDiscoveryRequest(
+                userId, resumeId, "Biólogo", "Manaus", 25, "Sênior", 5
+        );
+        Resume resume = resumeWithCurrentProfile(resumeId);
+        when(resumeRepository.findByIdAndUserId(resumeId, userId)).thenReturn(Optional.of(resume));
+        when(provider.findCandidates(request)).thenReturn(List.of());
 
-        List<DiscoveredJobResponse> result = service.discover();
+        assertTrue(service.discover(request).isEmpty());
 
-        assertEquals(2, result.size());
-        assertEquals(94, result.get(0).compatibilityScore());
-        assertEquals(ApplicationStatus.SALVA, result.get(0).status());
-        verify(discoveredJobRepository, times(2)).save(any(DiscoveredJob.class));
+        verify(provider).findCandidates(request);
+        verify(compatibilityEvaluator, never()).evaluateAndPersist(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyList()
+        );
     }
 
     @Test
-    void ignoresNonHttpsProviderLinksBeforeCallingGemini() {
-        ResumeProfile profile = profile();
-        when(profileRepository.findFirstByOrderByUpdatedAtDesc()).thenReturn(Optional.of(profile));
-        when(provider.findCandidates(profile)).thenReturn(List.of(
-                new OpportunityCandidate("board:1", "Cargo", "Empresa", "", "http://example.com/job", "Snippet")
-        ));
+    void rejectsResumeThatDoesNotBelongToRequestedUser() {
+        UUID userId = UUID.randomUUID();
+        UUID resumeId = UUID.randomUUID();
+        JobDiscoveryRequest request = new JobDiscoveryRequest(
+                userId, resumeId, null, null, null, null, 10
+        );
+        when(resumeRepository.findByIdAndUserId(resumeId, userId)).thenReturn(Optional.empty());
 
-        assertTrue(service.discover().isEmpty());
-        verify(compatibilityClient, never()).evaluate(any(ResumeProfile.class), anyList());
-        verify(discoveredJobRepository, never()).save(any(DiscoveredJob.class));
+        assertThrows(
+                com.jobmatch.api.common.exception.ResourceNotFoundException.class,
+                () -> service.discover(request)
+        );
+        verify(provider, never()).findCandidates(request);
     }
 
-    private ResumeProfile profile() {
+    private Resume resumeWithCurrentProfile(UUID resumeId) {
+        Resume resume = new Resume();
+        resume.setId(resumeId);
+
         ResumeProfile profile = new ResumeProfile();
-        profile.setTargetRole("Engenheiro de Software");
-        profile.setSkills(List.of("Java"));
-        return profile;
-    }
+        profile.setId(UUID.randomUUID());
+        profile.setResume(resume);
 
-    private OpportunityCandidate candidate(String id, String url) {
-        return new OpportunityCandidate(id, "Backend Engineer", "Empresa", "Remoto", url, "Java e Spring.");
+        ResumeFileVersion fileVersion = new ResumeFileVersion();
+        fileVersion.setResume(resume);
+        profile.setResumeFileVersion(fileVersion);
+        resume.setCurrentProfile(profile);
+        return resume;
     }
 }

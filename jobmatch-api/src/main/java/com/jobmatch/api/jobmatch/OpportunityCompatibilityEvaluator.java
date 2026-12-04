@@ -32,8 +32,6 @@ public class OpportunityCompatibilityEvaluator {
     ) {
         Map<String, DiscoveredJobEvaluation> result = new LinkedHashMap<>();
         List<Target> toEvaluate = new ArrayList<>();
-        String resumeText = resume.getExtractedText();
-        String profileHash = sha256(PiiRedactor.redact(resumeText));
 
         for (Target target : targets) {
             String opportunityHash = opportunityHash(target.candidate());
@@ -52,11 +50,19 @@ public class OpportunityCompatibilityEvaluator {
         }
 
         if (!toEvaluate.isEmpty()) {
+            if (resume.getExtractedText() == null || resume.getExtractedText().isBlank()) {
+                throw new IllegalArgumentException("O texto integral do currículo atual não está disponível.");
+            }
+            String evaluationResumeText = PiiRedactor.redact(resume.getExtractedText());
+            if (evaluationResumeText.isBlank()) {
+                throw new IllegalArgumentException("O texto do currículo não contém conteúdo avaliável.");
+            }
+            String profileHash = sha256(evaluationResumeText);
             List<OpportunityCandidate> candidates = toEvaluate.stream()
                     .map(Target::candidate)
                     .toList();
             List<GeminiCompatibilityClient.Evaluation> evaluations =
-                    geminiClient.evaluate(resumeText, candidates);
+                    geminiClient.evaluate(evaluationResumeText, candidates);
             Map<String, Target> targetsById = new LinkedHashMap<>();
             toEvaluate.forEach(target -> targetsById.put(target.candidate().candidateId(), target));
 
@@ -75,8 +81,15 @@ public class OpportunityCompatibilityEvaluator {
                         .orElseGet(DiscoveredJobEvaluation::new);
                 persisted.setDiscoveredJob(target.job());
                 persisted.setResumeProfile(profile);
-                persisted.setCompatibilityScore(evaluation.score());
-                persisted.setJustification(evaluation.justification());
+                persisted.setCompatibilityScore(evaluation.compatibilityScore());
+                persisted.setJustification(evaluation.summary());
+                persisted.setSummary(evaluation.summary());
+                persisted.setMatchedRequirements(evaluation.matchedRequirements());
+                persisted.setMissingRequirements(evaluation.missingRequirements());
+                persisted.setStrengths(evaluation.strengths());
+                persisted.setGaps(evaluation.gaps());
+                persisted.setRecommendation(evaluation.recommendation());
+                persisted.setEvaluationContractVersion(1);
                 persisted.setProfileContentHash(profileHash);
                 persisted.setOpportunityContentHash(opportunityHash);
                 persisted.setModel(geminiClient.getModel());
@@ -100,7 +113,7 @@ public class OpportunityCompatibilityEvaluator {
                 normalize(PiiRedactor.redactField(candidate.workMode())),
                 normalize(PiiRedactor.redactField(candidate.experienceLevel())),
                 normalize(PiiRedactor.redactField(candidate.publicationDate())),
-                normalize(PiiRedactor.redact(candidate.descriptionText())),
+                java.util.Objects.toString(PiiRedactor.redact(candidate.descriptionText()), ""),
                 normalize(PiiRedactor.redactField(candidate.source())),
                 normalize(PiiRedactor.redactField(candidate.provider())),
                 normalize(PiiRedactor.redactField(candidate.externalId())),

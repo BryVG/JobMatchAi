@@ -12,6 +12,13 @@ const statusLabels: Record<ApplicationStatus, string> = {
   ENTREVISTA: 'Entrevista',
 };
 
+const recommendationLabels: Record<NonNullable<DiscoveredJob['recommendation']>, string> = {
+  STRONGLY_RECOMMENDED: 'Altamente recomendada',
+  RECOMMENDED: 'Recomendada',
+  CONSIDER: 'Considerar',
+  NOT_RECOMMENDED: 'Não recomendada',
+};
+
 function parseStatus(value: string): ApplicationStatus | null {
   switch (value) {
     case 'SALVA':
@@ -39,7 +46,20 @@ export default function OpportunityCard({ job, busy, onStatusChange }: Opportuni
           {job.publicationDate && <span>Publicação: {job.publicationDate}</span>}
           {job.verificationStatus && <span>Status da vaga: {job.verificationStatus}</span>}
           {job.profileVersion && <span>Currículo utilizado: {job.profileVersion}</span>}
-          <span>{job.justification ?? 'Avaliação ainda não disponível.'}</span>
+          {job.recommendation && <strong>{recommendationLabels[job.recommendation]}</strong>}
+          <span>{job.summary ?? job.justification ?? 'Avaliação ainda não disponível.'}</span>
+          {job.matchedRequirements && job.matchedRequirements.length > 0 && (
+            <span>Requisitos atendidos: {job.matchedRequirements.join('; ')}</span>
+          )}
+          {job.missingRequirements && job.missingRequirements.length > 0 && (
+            <span>Requisitos ausentes: {job.missingRequirements.join('; ')}</span>
+          )}
+          {job.strengths && job.strengths.length > 0 && (
+            <span>Pontos fortes: {job.strengths.join('; ')}</span>
+          )}
+          {job.gaps && job.gaps.length > 0 && (
+            <span>Lacunas: {job.gaps.join('; ')}</span>
+          )}
         </div>
       </div>
       <div className="jobmatch-opportunity-actions">

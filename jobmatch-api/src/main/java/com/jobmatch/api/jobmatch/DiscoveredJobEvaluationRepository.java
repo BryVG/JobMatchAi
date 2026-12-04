@@ -19,4 +19,6 @@ public interface DiscoveredJobEvaluationRepository extends JpaRepository<Discove
             UUID discoveredJobId,
             UUID resumeProfileId
     );
+
+    List<DiscoveredJobEvaluation> findByResumeProfile_Resume_IdOrderByAnalyzedAtDesc(UUID resumeId);
 }

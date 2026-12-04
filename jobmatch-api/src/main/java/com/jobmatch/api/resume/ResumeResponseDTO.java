@@ -9,19 +9,17 @@ public class ResumeResponseDTO {
     private UUID userId;
     private String fileName;
     private String fileUrl;
-    private String extractedText;
     private LocalDateTime createdAt;
 
     public ResumeResponseDTO() {
     }
 
     public ResumeResponseDTO(UUID id, UUID userId, String fileName, String fileUrl,
-                             String extractedText, LocalDateTime createdAt) {
+                             LocalDateTime createdAt) {
         this.id = id;
         this.userId = userId;
         this.fileName = fileName;
         this.fileUrl = fileUrl;
-        this.extractedText = extractedText;
         this.createdAt = createdAt;
     }
 
@@ -55,14 +53,6 @@ public class ResumeResponseDTO {
 
     public void setFileUrl(String fileUrl) {
         this.fileUrl = fileUrl;
-    }
-
-    public String getExtractedText() {
-        return extractedText;
-    }
-
-    public void setExtractedText(String extractedText) {
-        this.extractedText = extractedText;
     }
 
     public LocalDateTime getCreatedAt() {

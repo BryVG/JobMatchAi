@@ -1,5 +1,7 @@
 package com.jobmatch.api.jobmatch;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -8,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Max;
@@ -19,6 +22,8 @@ import lombok.Setter;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -54,6 +59,53 @@ public class DiscoveredJobEvaluation {
     @Size(max = 500)
     @Column(nullable = false, length = 500)
     private String justification;
+
+    @Size(max = 500)
+    @Column(length = 500)
+    private String summary;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "jobmatch_eval_matched_requirements",
+            joinColumns = @JoinColumn(name = "evaluation_id")
+    )
+    @OrderColumn(name = "item_order")
+    @Column(name = "requirement", nullable = false, length = 500)
+    private List<String> matchedRequirements = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "jobmatch_eval_missing_requirements",
+            joinColumns = @JoinColumn(name = "evaluation_id")
+    )
+    @OrderColumn(name = "item_order")
+    @Column(name = "requirement", nullable = false, length = 500)
+    private List<String> missingRequirements = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "jobmatch_eval_strengths",
+            joinColumns = @JoinColumn(name = "evaluation_id")
+    )
+    @OrderColumn(name = "item_order")
+    @Column(name = "strength", nullable = false, length = 500)
+    private List<String> strengths = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "jobmatch_eval_gaps",
+            joinColumns = @JoinColumn(name = "evaluation_id")
+    )
+    @OrderColumn(name = "item_order")
+    @Column(name = "gap", nullable = false, length = 500)
+    private List<String> gaps = new ArrayList<>();
+
+    @Size(max = 30)
+    @Column(length = 30)
+    private String recommendation;
+
+    @Column(name = "evaluation_contract_version")
+    private Integer evaluationContractVersion;
 
     @Column(name = "profile_content_hash", length = 64)
     private String profileContentHash;

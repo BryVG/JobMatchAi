@@ -2,11 +2,8 @@ package com.jobmatch.api.jobmatch;
 
 import com.jobmatch.api.common.exception.ErrorResponse;
 import com.jobmatch.api.common.exception.ResourceNotFoundException;
-import com.jobmatch.api.resume.ResumeRepository;
-import com.jobmatch.api.resume.Resume;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,14 +13,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
-import com.jobmatch.api.resume.ResumeService;
-import com.jobmatch.api.resume.ResumeRepository;
 
 @RestController
 @RequestMapping("/api/jobmatch")
@@ -31,57 +24,39 @@ public class JobMatchController {
 
     private final ResumeProfileService profileService;
     private final JobDiscoveryService discoveryService;
-    private ResumeService resumeService;
-    private ResumeRepository resumeRepository;
 
     public JobMatchController(ResumeProfileService profileService, JobDiscoveryService discoveryService) {
         this.profileService = profileService;
         this.discoveryService = discoveryService;
     }
 
-    @PostMapping(value = "/profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ResumeProfileResponse> uploadProfile(
-            @RequestPart(value = "file", required = false) MultipartFile file,
-            @RequestParam(value = "text", required = false) String text
-    ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(profileService.extractAndSave(file, text));
-    }
-
     @GetMapping("/profile")
     public ResumeProfileResponse getProfile(
-            @RequestParam(value = "resumeId", required = false) UUID resumeId,
-            @RequestParam(value = "userId", required = false) UUID userId
+            @RequestParam UUID resumeId,
+            @RequestParam UUID userId
     ) {
-        if (resumeId != null || userId != null) {
-            if (resumeId == null || userId == null) {
-                throw new IllegalArgumentException("resumeId e userId são obrigatórios juntos.");
-            }
-            return profileService.getProfile(resumeId, userId);
-        }
-        return profileService.getProfile();
+        return profileService.getProfile(resumeId, userId);
     }
 
-    @PutMapping("/profile")
-    public ResumeProfileResponse updateProfile(
-            @Valid @RequestBody ResumeProfileUpdateRequest request,
-            @RequestParam(value = "resumeId", required = false) UUID resumeId,
-            @RequestParam(value = "userId", required = false) UUID userId
+    @GetMapping("/profile/versions")
+    public List<ResumeProfileResponse> getProfileVersions(
+            @RequestParam UUID resumeId,
+            @RequestParam UUID userId
     ) {
-        if (resumeId != null || userId != null) {
-            if (resumeId == null || userId == null) {
-                throw new IllegalArgumentException("resumeId e userId são obrigatórios juntos.");
-            }
-            return profileService.updateProfile(resumeId, userId, request);
-        }
-        return profileService.updateProfile(request);
+        return profileService.getVersions(resumeId, userId);
     }
 
     @PostMapping("/discover")
-    public List<DiscoveredJobResponse> discoverJobs(@Valid @RequestBody(required = false) JobDiscoveryRequest request) {
-        if (request == null) {
-            return discoveryService.discover();
-        }
+    public List<DiscoveredJobResponse> discoverJobs(@Valid @RequestBody JobDiscoveryRequest request) {
         return discoveryService.discover(request);
+    }
+
+    @GetMapping("/evaluations")
+    public List<DiscoveredJobResponse> listResumeEvaluations(
+            @RequestParam UUID resumeId,
+            @RequestParam UUID userId
+    ) {
+        return discoveryService.listResumeEvaluations(resumeId, userId);
     }
 
     @GetMapping("/jobs")

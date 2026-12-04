@@ -26,7 +26,4 @@ public class ResumeRequestDTO {
     @NotBlank(message = "URL do arquivo é obrigatória")
     private String fileUrl;
 
-    @Schema(description = "Texto extraído do currículo", example = "Exemplo de texto extraído do currículo")
-    private String extractedText;
-
 }

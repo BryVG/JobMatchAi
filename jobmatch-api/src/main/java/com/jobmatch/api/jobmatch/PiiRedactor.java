@@ -16,31 +16,26 @@ final class PiiRedactor {
     private static final Pattern ADDRESS_LINE = Pattern.compile(
             "(?i)^\\s*(?:endereço|address|rua|r\\.|avenida|av\\.?|logradouro|bairro|cep|postal\\s+code)\\b.*$"
     );
-    private static final Pattern PERSONAL_SECTION = Pattern.compile(
+    private static final Pattern PERSONAL_DATA_LINE = Pattern.compile(
+            "(?i)^\\s*(?:nome(?: completo)?|full name|e-?mail|telefone|celular|phone|cpf|rg|"
+                    + "data de nascimento|birth date|estado civil|marital status|nacionalidade|nationality)"
+                    + "\\s*[:\\-].*$"
+    );
+    private static final Pattern PERSONAL_SECTION_HEADER = Pattern.compile(
             "(?i)^\\s*(?:dados pessoais|informações pessoais|personal information|contact details|contato)\\s*:?\\s*$"
     );
-    private static final Pattern SECTION_HEADING = Pattern.compile(
-            "(?i)^\\s*(?:resumo|summary|experiência|experiencia|experience|histórico profissional|"
-                    + "historico profissional|professional experience|habilidades|skills|formação|formacao|education)\\s*:?\\s*$"
-    );
-
     private PiiRedactor() {
     }
 
     static String redact(String text) {
+        if (text == null) {
+            return null;
+        }
         StringBuilder safeText = new StringBuilder();
-        boolean skipPersonalSection = false;
-
         for (String line : text.split("\\R")) {
-            String trimmed = line.trim();
-            if (PERSONAL_SECTION.matcher(trimmed).matches()) {
-                skipPersonalSection = true;
-                continue;
-            }
-            if (skipPersonalSection && SECTION_HEADING.matcher(trimmed).matches()) {
-                skipPersonalSection = false;
-            }
-            if (skipPersonalSection || ADDRESS_LINE.matcher(trimmed).matches()) {
+            if (ADDRESS_LINE.matcher(line).matches()
+                    || PERSONAL_DATA_LINE.matcher(line).matches()
+                    || PERSONAL_SECTION_HEADER.matcher(line).matches()) {
                 continue;
             }
 

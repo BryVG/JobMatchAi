@@ -18,16 +18,21 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class GeminiCompatibilityClientTest {
 
     @Test
-    void sendsOnlyMinimizedProfileAndJobDataWithoutSearchGrounding() {
+    void evaluatesFullResumeAndOpportunityTextIntoStructuredContract() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
                 .andExpect(header("x-goog-api-key", "test-key"))
                 .andExpect(jsonPath("$.generationConfig.responseMimeType").value("application/json"))
                 .andExpect(jsonPath("$.tools").doesNotExist())
-                .andExpect(jsonPath("$.contents[0].parts[0].text").exists())
+                .andExpect(jsonPath("$.contents[0].parts[0].text").value(
+                        org.hamcrest.Matchers.containsString("Experiência contábil em auditoria")
+                ))
+                .andExpect(jsonPath("$.contents[0].parts[0].text").value(
+                        org.hamcrest.Matchers.containsString("Revisão de demonstrações financeiras")
+                ))
                 .andRespond(withSuccess("""
-                        {"candidates":[{"content":{"parts":[{"text":"{\\"evaluations\\":[{\\"candidateId\\":\\"board:1\\",\\"score\\":91,\\"justification\\":\\"Stack compatível com os requisitos descritos.\\"}]}"}]}}]}
+                        {"candidates":[{"content":{"parts":[{"text":"{\\"evaluations\\":[{\\"candidateId\\":\\"board:1\\",\\"compatibilityScore\\":91,\\"summary\\":\\"Experiência compatível com auditoria.\\",\\"matchedRequirements\\":[\\"Auditoria\\"],\\"missingRequirements\\":[],\\"strengths\\":[\\"Experiência contábil\\"],\\"gaps\\":[],\\"recommendation\\":\\"RECOMMENDED\\"}]}"}]}}]}
                         """, MediaType.APPLICATION_JSON));
 
         GeminiCompatibilityClient client = new GeminiCompatibilityClient(
@@ -36,22 +41,22 @@ class GeminiCompatibilityClientTest {
                 "test-key",
                 "gemini-3.5-flash-lite"
         );
-        ResumeProfile profile = profile();
         OpportunityCandidate candidate = new OpportunityCandidate(
                 "board:1",
-                "Engenheiro de Software",
+                "Contador",
                 "Empresa Exemplo",
-                "Remoto",
+                "São Paulo",
                 "https://boards.greenhouse.io/example/jobs/1",
-                "Java, Spring e PostgreSQL. Contato: recrutamento@example.com"
+                "Revisão de demonstrações financeiras"
         );
 
         List<GeminiCompatibilityClient.Evaluation> evaluations =
-                client.evaluate(profile, List.of(candidate));
+                client.evaluate("Experiência contábil em auditoria", List.of(candidate));
 
         assertEquals(1, evaluations.size());
-        assertEquals(91, evaluations.get(0).score());
-        assertEquals("board:1", evaluations.get(0).candidateId());
+        assertEquals(91, evaluations.get(0).compatibilityScore());
+        assertEquals(List.of("Auditoria"), evaluations.get(0).matchedRequirements());
+        assertEquals("RECOMMENDED", evaluations.get(0).recommendation());
         server.verify();
     }
 
@@ -60,33 +65,56 @@ class GeminiCompatibilityClientTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
+                .andRespond(withSuccess(response(101), MediaType.APPLICATION_JSON));
+
+        GeminiCompatibilityClient client = client(builder);
+
+        assertThrows(IllegalStateException.class, () -> client.evaluate(
+                "Currículo integral",
+                List.of(candidate())
+        ));
+        server.verify();
+    }
+
+    @Test
+    void rejectsMissingStructuredFields() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
                 .andRespond(withSuccess("""
-                        {"candidates":[{"content":{"parts":[{"text":"{\\"evaluations\\":[{\\"candidateId\\":\\"board:1\\",\\"score\\":101,\\"justification\\":\\"Inválido\\"}]}"}]}}]}
+                        {"candidates":[{"content":{"parts":[{"text":"{\\"evaluations\\":[{\\"candidateId\\":\\"board:1\\",\\"compatibilityScore\\":70,\\"summary\\":\\"Resumo\\",\\"matchedRequirements\\":[],\\"missingRequirements\\":[],\\"strengths\\":[],\\"recommendation\\":\\"CONSIDER\\"}]}"}]}}]}
                         """, MediaType.APPLICATION_JSON));
 
-        GeminiCompatibilityClient client = new GeminiCompatibilityClient(
+        assertThrows(IllegalStateException.class, () -> client(builder).evaluate(
+                "Currículo integral",
+                List.of(candidate())
+        ));
+        server.verify();
+    }
+
+    private GeminiCompatibilityClient client(RestClient.Builder builder) {
+        return new GeminiCompatibilityClient(
                 builder,
                 JsonMapper.builder().build(),
                 "test-key",
                 "gemini-3.5-flash-lite"
         );
-
-        assertThrows(IllegalStateException.class, () -> client.evaluate(
-                profile(),
-                List.of(new OpportunityCandidate(
-                        "board:1", "Cargo", "Empresa", "", "https://example.com/job", "Snippet"
-                ))
-        ));
-        server.verify();
     }
 
-    private ResumeProfile profile() {
-        ResumeProfile profile = new ResumeProfile();
-        profile.setTargetRole("Engenheiro de Software");
-        profile.setSeniority("Pleno");
-        profile.setSkills(List.of("Java", "Spring Boot"));
-        profile.setLocation("São Paulo, SP");
-        profile.setWorkMode("REMOTO");
-        return profile;
+    private OpportunityCandidate candidate() {
+        return new OpportunityCandidate(
+                "board:1",
+                "Cargo",
+                "Empresa",
+                "",
+                "https://example.com/job",
+                "Descrição"
+        );
+    }
+
+    private String response(int score) {
+        return """
+                {"candidates":[{"content":{"parts":[{"text":"{\\"evaluations\\":[{\\"candidateId\\":\\"board:1\\",\\"compatibilityScore\\":%d,\\"summary\\":\\"Resumo\\",\\"matchedRequirements\\":[],\\"missingRequirements\\":[],\\"strengths\\":[],\\"gaps\\":[],\\"recommendation\\":\\"CONSIDER\\"}]}"}]}}]}
+                """.formatted(score);
     }
 }

@@ -70,30 +70,13 @@ public class GeminiGoogleSearchJobDiscoveryProvider implements JobDiscoveryProvi
     }
 
     @Override
-    public List<OpportunityCandidate> findCandidates(ResumeProfile profile) {
-        if (!enabled) {
-            return List.of();
-        }
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new JobDiscoveryConfigurationException("Defina GEMINI_API_KEY para usar a descoberta com Google Search.");
-        }
-        String role = profile.getTargetRole();
-        if (role == null || role.isBlank()) {
-            return List.of();
-        }
-        return findCandidates(profile, role, profile.getLocation(), 50, profile.getSeniority(),
-                configuredLimit > 0 ? configuredLimit : 10);
-    }
-
-    @Override
-    public List<OpportunityCandidate> findCandidates(ResumeProfile profile, JobDiscoveryRequest request) {
+    public List<OpportunityCandidate> findCandidates(JobDiscoveryRequest request) {
         Integer limit = request.limit();
         if (limit == null) {
             limit = 10;
         }
         limit = Math.min(limit, configuredLimit > 0 ? configuredLimit : 10);
         return findCandidates(
-                profile,
                 request.targetRole(),
                 request.location(),
                 request.radiusKm(),
@@ -103,7 +86,6 @@ public class GeminiGoogleSearchJobDiscoveryProvider implements JobDiscoveryProvi
     }
 
     public List<OpportunityCandidate> findCandidates(
-            ResumeProfile profile,
             String targetRole,
             String location,
             Integer radiusKm,
@@ -213,7 +195,7 @@ public class GeminiGoogleSearchJobDiscoveryProvider implements JobDiscoveryProvi
                     String url = text(opportunity, "url");
                     String title = text(opportunity, "title");
                     String company = text(opportunity, "company");
-                    if (title.isBlank() || company.isBlank() || url.isBlank()) {
+                    if (isBlank(title) || isBlank(company) || isBlank(url)) {
                         continue;
                     }
                     String description = text(opportunity, "description");
@@ -237,7 +219,7 @@ public class GeminiGoogleSearchJobDiscoveryProvider implements JobDiscoveryProvi
                             PiiRedactor.redactField(source),
                             "GEMINI",
                             PiiRedactor.redactField(externalId),
-                            "OPEN".equalsIgnoreCase(verificationStatus) ? "OPEN" : "NEEDS_VERIFICATION"
+                            normalizeVerificationStatus(verificationStatus)
                     ));
                 }
                 if (!result.isEmpty()) {
@@ -307,9 +289,14 @@ public class GeminiGoogleSearchJobDiscoveryProvider implements JobDiscoveryProvi
 
     private String text(JsonNode node, String field) {
         if (node == null || !node.has(field) || node.get(field).isNull()) {
-            return "";
+            return null;
         }
-        return node.get(field).asText("");
+        String value = node.get(field).asText(null);
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private boolean isValidHttpsUrl(String url) {
@@ -344,6 +331,17 @@ public class GeminiGoogleSearchJobDiscoveryProvider implements JobDiscoveryProvi
             case "REMOTE", "REMOTO" -> "REMOTO";
             case "HYBRID", "HIBRIDO", "HÍBRIDO" -> "HIBRIDO";
             case "ONSITE", "PRESENCIAL", "ON_SITE", "ON-SITE" -> "PRESENCIAL";
+            default -> null;
+        };
+    }
+
+    private String normalizeVerificationStatus(String value) {
+        if (value == null) {
+            return null;
+        }
+        return switch (value.trim().toUpperCase()) {
+            case "OPEN" -> "OPEN";
+            case "NEEDS_VERIFICATION" -> "NEEDS_VERIFICATION";
             default -> null;
         };
     }
